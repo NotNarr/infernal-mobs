@@ -35,5 +35,6 @@ public class HelpCommand extends BaseCommand {
         sender.sendMessage(localeManager.getMessage("commands.setloot.usage"));
         sender.sendMessage(localeManager.getMessage("commands.setspawner.usage"));
         sender.sendMessage(localeManager.getMessage("commands.spawn.usage"));
+        sender.sendMessage(localeManager.getMessage("commands.spawnhere.usage"));
     }
 }

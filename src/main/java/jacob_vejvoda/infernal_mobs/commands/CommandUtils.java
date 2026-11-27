@@ -1,5 +1,6 @@
 package jacob_vejvoda.infernal_mobs.commands;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -52,6 +53,53 @@ public class CommandUtils {
                 .filter(type -> type.isSpawnable() && type.isAlive())
                 .map(Enum::name)
                 .collect(Collectors.toList());
+    }
+
+    /**
+     * Forgiving mob lookup so players don't have to type the exact enum name: ignores case,
+     * accepts spaces/dashes/missing underscores ("wither-skeleton", "witherskeleton") and a
+     * unique prefix ("creep" -> CREEPER). Returns null if nothing (or more than one mob) matches.
+     */
+    public static EntityType resolveEntityType(String input) {
+        if (input == null || input.isEmpty()) {
+            return null;
+        }
+        String normalized = input.toUpperCase().replace('-', '_').replace(' ', '_');
+        try {
+            return EntityType.valueOf(normalized);
+        } catch (IllegalArgumentException ignored) {
+        }
+        String squashed = normalized.replace("_", "");
+        List<EntityType> prefixMatches = new ArrayList<>();
+        for (EntityType type : EntityType.values()) {
+            if (!type.isSpawnable() || !type.isAlive()) {
+                continue;
+            }
+            String typeName = type.name().replace("_", "");
+            if (typeName.equals(squashed)) {
+                return type;
+            }
+            if (typeName.startsWith(squashed)) {
+                prefixMatches.add(type);
+            }
+        }
+        return prefixMatches.size() == 1 ? prefixMatches.get(0) : null;
+    }
+
+    /**
+     * Forgiving ability lookup: ignores case and accepts a unique prefix ("pois" -> poisonous).
+     * Returns null if nothing (or more than one ability) matches.
+     */
+    public static String resolveAbility(String input) {
+        if (input == null || input.isEmpty()) {
+            return null;
+        }
+        String lower = input.toLowerCase();
+        if (ALL_ABILITIES.contains(lower)) {
+            return lower;
+        }
+        List<String> matches = filterStartsWith(ALL_ABILITIES, lower);
+        return matches.size() == 1 ? matches.get(0) : null;
     }
 
     public static List<String> getOnlinePlayerNames() {

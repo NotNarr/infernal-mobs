@@ -4,6 +4,7 @@ import jacob_vejvoda.infernal_mobs.InfernalMob;
 import jacob_vejvoda.infernal_mobs.InfernalMobs;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 import org.bukkit.Bukkit;
@@ -12,6 +13,7 @@ import org.bukkit.World;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.EntityType;
+import org.bukkit.entity.Player;
 
 public class SpawnCommand extends BaseCommand {
 
@@ -36,15 +38,17 @@ public class SpawnCommand extends BaseCommand {
 
         World world = Bukkit.getServer().getWorld(args[2]);
         try {
+            Location base = sender instanceof Player player ? player.getLocation() : null;
             Location spoint =
                     new Location(
                             world,
-                            Integer.parseInt(args[3]),
-                            Integer.parseInt(args[4]),
-                            Integer.parseInt(args[5]));
-            ArrayList<String> abList = new ArrayList<>(Arrays.asList(args).subList(6, args.length));
+                            parseCoordinate(args[3], base == null ? null : base.getX()),
+                            parseCoordinate(args[4], base == null ? null : base.getY()),
+                            parseCoordinate(args[5], base == null ? null : base.getZ()));
+            List<String> abList = Arrays.asList(args).subList(6, args.length);
 
-            if (spawn(sender, args[1], spoint, abList)) {
+            List<String> spawned = spawnInfernal(sender, args[1], spoint, abList);
+            if (spawned != null) {
                 sender.sendMessage(
                         localeManager.getMessage(
                                 "commands.spawn.success",
@@ -53,7 +57,7 @@ public class SpawnCommand extends BaseCommand {
                                 args[3],
                                 args[4],
                                 args[5]));
-                sender.sendMessage(abList.toString());
+                sender.sendMessage(spawned.toString());
             }
         } catch (NumberFormatException e) {
             sender.sendMessage(localeManager.getMessage("commands.spawn.invalid-coordinates"));
@@ -61,30 +65,75 @@ public class SpawnCommand extends BaseCommand {
         return true;
     }
 
-    private boolean spawn(CommandSender sender, String mob, Location l, ArrayList<String> abList) {
-        try {
-            EntityType entityType = EntityType.valueOf(mob.toUpperCase());
-            Entity ent = l.getWorld().spawnEntity(l, entityType);
-            InfernalMob newMob;
-            UUID id = ent.getUniqueId();
-            if (abList.contains("1up")) {
-                newMob = new InfernalMob(ent, id, true, abList, 2, plugin.getEffect());
-            } else {
-                newMob = new InfernalMob(ent, id, true, abList, 1, plugin.getEffect());
+    /**
+     * Parses a coordinate. Supports plain numbers ("64", "64.5") and relative ones to the
+     * sender's position ("~", "~5", "~-3"), which is what tab-complete suggests. Throws
+     * NumberFormatException when it can't be parsed (including "~" without a player to be
+     * relative to).
+     */
+    static double parseCoordinate(String arg, Double base) {
+        if (arg.startsWith("~")) {
+            if (base == null) {
+                throw new NumberFormatException("relative coordinate needs a player");
             }
-            if (abList.contains("flying")) {
-                plugin.makeFly(ent);
-            }
-            plugin.getInfernalList().add(newMob);
-            plugin.getGui().setName(ent);
+            String offset = arg.substring(1);
+            return offset.isEmpty() ? base : base + Double.parseDouble(offset);
+        }
+        return Double.parseDouble(arg);
+    }
 
-            plugin.giveMobGear(ent, false);
-            plugin.addHealth(ent, abList);
-            return true;
+    /**
+     * Spawns an infernal mob. The mob name and ability names are matched forgivingly (any case,
+     * unique prefixes). If no abilities are given, a random set is rolled using the normal
+     * config rules, exactly like a naturally spawned infernal.
+     *
+     * @return the abilities the mob got, or null if it could not be spawned (the sender has
+     *     already been told why)
+     */
+    List<String> spawnInfernal(
+            CommandSender sender, String mob, Location l, List<String> rawAbilities) {
+        EntityType entityType = CommandUtils.resolveEntityType(mob);
+        if (entityType == null || !entityType.isSpawnable() || !entityType.isAlive()) {
+            sender.sendMessage(localeManager.getMessage("commands.spawn.failed", mob));
+            return null;
+        }
+
+        LinkedHashSet<String> resolved = new LinkedHashSet<>();
+        for (String raw : rawAbilities) {
+            String ability = CommandUtils.resolveAbility(raw);
+            if (ability == null) {
+                sender.sendMessage(localeManager.getMessage("commands.spawn.unknown-ability", raw));
+                return null;
+            }
+            resolved.add(ability);
+        }
+
+        Entity ent;
+        try {
+            ent = l.getWorld().spawnEntity(l, entityType);
         } catch (IllegalArgumentException e) {
             sender.sendMessage(localeManager.getMessage("commands.spawn.failed", mob));
-            return false;
+            return null;
         }
+
+        ArrayList<String> abList = new ArrayList<>(resolved);
+        if (abList.isEmpty()) {
+            abList.addAll(plugin.getAbilitiesAmount(ent));
+        }
+
+        UUID id = ent.getUniqueId();
+        InfernalMob newMob =
+                new InfernalMob(
+                        ent, id, true, abList, abList.contains("1up") ? 2 : 1, plugin.getEffect());
+        if (abList.contains("flying")) {
+            plugin.makeFly(ent);
+        }
+        plugin.getInfernalList().add(newMob);
+        plugin.getGui().setName(ent);
+
+        plugin.giveMobGear(ent, false);
+        plugin.addHealth(ent, abList);
+        return abList;
     }
 
     @Override
