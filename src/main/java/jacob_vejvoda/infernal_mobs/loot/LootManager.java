@@ -44,8 +44,7 @@ public class LootManager {
 
                 if ((hasItem || hasCommands)
                         && ((lootFile.getList("loot." + i + ".mobs") == null)
-                                || (lootFile.getList("loot." + i + ".mobs", new ArrayList<>())
-                                        .contains(mob)))
+                                || mobListContains(lootFile.getStringList("loot." + i + ".mobs"), mob))
                         && (lootFile.getString("loot." + i + ".chancePercentage") == null
                                 || plugin.rand(1, 100)
                                         <= lootFile.getInt("loot." + i + ".chancePercentage"))) {
@@ -70,13 +69,30 @@ public class LootManager {
     }
 
     /**
+     * Case-insensitive match so loot.yml entries like "ZOMBIE" match regardless of how the
+     * entity type name was obtained (the legacy getName() is lowercase on modern versions).
+     */
+    private boolean mobListContains(List<String> mobs, String mob) {
+        if (mob == null) {
+            return false;
+        }
+        for (String entry : mobs) {
+            if (entry != null && entry.replace(' ', '_').equalsIgnoreCase(mob.replace(' ', '_'))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Gets specific loot item by ID for a player
      */
     public ItemStack getLoot(Player player, int loot) {
         ItemStack i = null;
         try {
-            // Execute commands first if they exist
-            if (!this.lootFile.getStringList("loot." + loot + ".commands").isEmpty()) {
+            // Execute commands first if they exist (they need a player for {player} etc.,
+            // so non-player kills such as farm drops skip them instead of throwing)
+            if (player != null && !this.lootFile.getStringList("loot." + loot + ".commands").isEmpty()) {
                 List<String> commandList =
                         this.lootFile.getStringList("loot." + loot + ".commands");
                 for (String command : commandList) {

@@ -158,7 +158,7 @@ diviningRod:
     - '&7| &6Click to find Infernals!'
     - '&7| &6Requires blaze powder to use.'
   customModelData: 0 # Custom model data for resource packs (only integers)
-  particle: DRIP_LAVA # Particle effect used when item is activated
+  particle: DRIPPING_LAVA # Particle effect used when item is activated
   material: BLAZE_ROD
   enchanted: true # Adds enchantment glint effect
   recipe:

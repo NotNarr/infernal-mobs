@@ -29,7 +29,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.MushroomCow;
 import org.bukkit.entity.Ocelot;
 import org.bukkit.entity.Pig;
-import org.bukkit.entity.PigZombie;
+import org.bukkit.entity.Piglin;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Sheep;
 import org.bukkit.entity.Skeleton;
@@ -150,16 +150,11 @@ public class MagicManager {
                     String mobName = mList.get(index);
 
                     newEnt = null;
-                    EntityType[] arrayOfEntityType;
-                    int j = (arrayOfEntityType = EntityType.values()).length;
-                    for (int i = 0; i < j; i++) {
-                        EntityType e = arrayOfEntityType[i];
-                        try {
-                            if ((e.getName() != null) && (e.getName().equalsIgnoreCase(mobName))) {
-                                newEnt = vic.getWorld().spawnEntity(l, e);
-                            }
-                        } catch (Exception ignored) {
-                        }
+                    try {
+                        newEnt =
+                                vic.getWorld()
+                                        .spawnEntity(l, EntityType.valueOf(mobName.toUpperCase()));
+                    } catch (IllegalArgumentException ignored) {
                     }
                     if (newEnt == null) {
                         plugin.getLogger()
@@ -191,7 +186,14 @@ public class MagicManager {
                     if (aList.contains("flying")) {
                         plugin.makeFly(newEnt);
                     }
-                    plugin.getInfernalList().set(plugin.idSearch(id), newMob);
+                    int oldIndex = plugin.idSearch(id);
+                    if (oldIndex != -1) {
+                        plugin.getInfernalList().set(oldIndex, newMob);
+                    } else {
+                        plugin.getInfernalList().add(newMob);
+                    }
+                    // The old entity is gone, drop its save.yml entry so it doesn't linger
+                    plugin.getSaveFile().set(id.toString(), null);
                     plugin.getGui().setName(newEnt);
 
                     plugin.giveMobGear(newEnt, true);
@@ -262,9 +264,17 @@ public class MagicManager {
                                         org.bukkit.potion.PotionEffectType.RESISTANCE, 500, 2));
             } else if ((ability.equals("rust")) && (isLegitVictim(atc, playerIsVictim, ability))) {
                 ItemStack damItem = ((Player) vic).getInventory().getItemInMainHand();
-                if (((randomNum <= 3) || (randomNum == 1)) && (damItem.getMaxStackSize() == 1)) {
-                    int cDur = ((Damageable) damItem.getItemMeta()).getDamage();
-                    ((Damageable) damItem.getItemMeta()).setDamage(cDur + 20);
+                if (((randomNum <= 3) || (randomNum == 1))
+                        && (damItem.getMaxStackSize() == 1)
+                        && (damItem.getItemMeta() instanceof Damageable damMeta)) {
+                    // getItemMeta() returns a copy, so the meta must be written back
+                    int maxDur = damItem.getType().getMaxDurability();
+                    int newDamage = damMeta.getDamage() + 20;
+                    if (maxDur > 0) {
+                        newDamage = Math.min(newDamage, maxDur - 1);
+                    }
+                    damMeta.setDamage(newDamage);
+                    damItem.setItemMeta(damMeta);
                 }
             } else if ((ability.equals("sapper"))
                     && (isLegitVictim(atc, playerIsVictim, ability))) {
@@ -290,21 +300,18 @@ public class MagicManager {
                         } else if (randomNum2 == 4) {
                             targetLocation.setX(targetLocation.getX() - 10.0D);
                         }
-                        needAir2 = targetLocation;
+                        // needAir2 used to alias targetLocation, so only one block was checked
+                        // (and at the wrong height). Check both the feet and head block.
+                        targetLocation.setY(targetLocation.getY() + 1.0D);
+                        needAir2 = targetLocation.clone();
                         needAir2.setY(needAir2.getY() + 1.0D);
-                        targetLocation.setY(targetLocation.getY() + 2.0D);
-                        if (((targetLocation.getBlock().getType().equals(Material.AIR))
+                        if (((targetLocation.getBlock().isEmpty())
                                         || (targetLocation
                                                 .getBlock()
                                                 .getType()
                                                 .equals(Material.TORCH)))
-                                && ((needAir2.getBlock().getType().equals(Material.AIR))
-                                        || (needAir2.getBlock().getType().equals(Material.TORCH)))
-                                && ((targetLocation.getBlock().getType().equals(Material.AIR))
-                                        || (targetLocation
-                                                .getBlock()
-                                                .getType()
-                                                .equals(Material.TORCH)))) {
+                                && ((needAir2.getBlock().isEmpty())
+                                        || (needAir2.getBlock().getType().equals(Material.TORCH)))) {
                             atc.teleport(targetLocation);
                         }
                     }
@@ -329,8 +336,11 @@ public class MagicManager {
                                 && (isLegitVictim(atc, playerIsVictim, ability))) {
                             if ((randomNum >= 8) || (randomNum == 1)) {
                                 Location feet = vic.getLocation();
-                                feet.getBlock().setType(Material.COBWEB);
-                                setAir(feet, 60);
+                                // Only replace empty space so we never delete real blocks
+                                if (feet.getBlock().isEmpty()) {
+                                    feet.getBlock().setType(Material.COBWEB);
+                                    setAir(feet, 60);
+                                }
 
                                 int rNum = new Random().nextInt(max - min) + min;
                                 if ((rNum == 5)
@@ -365,12 +375,6 @@ public class MagicManager {
                                 && (isLegitVictim(atc, playerIsVictim, ability))) {
                             ((LivingEntity) vic)
                                     .addPotionEffect(
-                                            new PotionEffect(
-                                                    org.bukkit.potion.PotionEffectType.WEAKNESS,
-                                                    500,
-                                                    1));
-                            ((LivingEntity) vic)
-                                    .addPotionEffect(
                                             new PotionEffect(PotionEffectType.WEAKNESS, 500, 1));
                         } else if ((ability.equals("berserk"))
                                 && (isLegitVictim(atc, playerIsVictim, ability))) {
@@ -389,31 +393,37 @@ public class MagicManager {
                             }
                         } else if ((ability.equals("potions"))
                                 && (isLegitVictim(atc, playerIsVictim, ability))) {
-                            ItemStack iStack = new ItemStack(Material.POTION);
+                            // ThrownPotion#setItem only accepts splash/lingering potion items
+                            ItemStack iStack = new ItemStack(Material.SPLASH_POTION);
                             PotionMeta potion = (PotionMeta) iStack.getItemMeta();
                             switch (randomNum) {
                                 case 5:
                                     potion.addCustomEffect(
                                             new PotionEffect(PotionEffectType.INSTANT_DAMAGE, 1, 2),
                                             true);
+                                    break;
                                 case 6:
                                     potion.addCustomEffect(
                                             new PotionEffect(PotionEffectType.INSTANT_DAMAGE, 1, 1),
                                             true);
+                                    break;
                                 case 7:
                                     potion.addCustomEffect(
                                             new PotionEffect(
                                                     PotionEffectType.WEAKNESS, (20 * 15), 2),
                                             true);
+                                    break;
                                 case 8:
                                     potion.addCustomEffect(
                                             new PotionEffect(PotionEffectType.POISON, (20 * 5), 2),
                                             true);
+                                    break;
                                 case 9:
                                     potion.addCustomEffect(
                                             new PotionEffect(
                                                     PotionEffectType.SLOWNESS, (20 * 10), 2),
                                             true);
+                                    break;
                             }
                             iStack.setItemMeta(potion);
                             Location sploc = atc.getLocation();
@@ -513,8 +523,8 @@ public class MagicManager {
                                     }
                                 } else if (atc.getType().equals(EntityType.PIGLIN)) {
                                     for (int i = 0; i < amount; i++) {
-                                        PigZombie minion =
-                                                (PigZombie)
+                                        Piglin minion =
+                                                (Piglin)
                                                         atc.getWorld()
                                                                 .spawnEntity(
                                                                         atc.getLocation(),

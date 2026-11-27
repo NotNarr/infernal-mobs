@@ -193,8 +193,18 @@ public class PotionEffectHandler {
             ItemStack requiredItem,
             List<String> slotStrings,
             boolean isCharm) {
+        // Passive checks pass no itemUsed, so fall back to whatever is in the main hand
+        ItemStack mainItem = itemUsed != null ? itemUsed : player.getInventory().getItemInMainHand();
         if (slotStrings.isEmpty()) {
-            if (isCharm || isItemMatch(itemUsed, requiredItem)) {
+            if (isCharm) {
+                // A charm with no slot set works from anywhere in the inventory, but the player
+                // must actually have the item (this used to return true for everyone).
+                for (ItemStack invItem : player.getInventory().getContents()) {
+                    if (invItem != null && isItemMatch(invItem, requiredItem)) {
+                        return true;
+                    }
+                }
+            } else if (isItemMatch(itemUsed, requiredItem)) {
                 return true;
             }
         } else {
@@ -205,7 +215,7 @@ public class PotionEffectHandler {
                         return true;
                     }
                 } else if ("main".equalsIgnoreCase(slotStr)) {
-                    if (isItemMatch(itemUsed, requiredItem)) {
+                    if (isItemMatch(mainItem, requiredItem)) {
                         return true;
                     }
                 } else {

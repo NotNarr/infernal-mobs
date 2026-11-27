@@ -37,26 +37,30 @@ public class ConsumeEffectHandler {
         for (Map<?, ?> potionConfig : potionEffects) {
             String potionTypeName = String.valueOf(potionConfig.get("type"));
 
-            PotionEffectType potionEffectType = LootUtils.getPotionEffectType(potionTypeName);
-            if (potionEffectType == null) {
+            // "fertility" is a plugin effect, not a vanilla potion type, so it has to be handled
+            // before the registry lookup (which returns null for it and skipped it entirely).
+            if (potionTypeName.equalsIgnoreCase("fertility")) {
+                if (entity instanceof Player) {
+                    Player player = (Player) entity;
+                    plugin.fertileList.add(player);
+                    int duration =
+                            potionConfig.containsKey("duration")
+                                    ? Integer.parseInt(String.valueOf(potionConfig.get("duration")))
+                                    : 5;
+                    Bukkit.getServer()
+                            .getScheduler()
+                            .scheduleSyncDelayedTask(
+                                    plugin,
+                                    () -> {
+                                        plugin.fertileList.remove(player);
+                                    },
+                                    duration * 20);
+                }
                 continue;
             }
 
-            if (potionTypeName.equalsIgnoreCase("fertility") && entity instanceof Player) {
-                Player player = (Player) entity;
-                plugin.fertileList.add(player);
-                int duration =
-                        potionConfig.containsKey("duration")
-                                ? Integer.parseInt(String.valueOf(potionConfig.get("duration")))
-                                : 5;
-                Bukkit.getServer()
-                        .getScheduler()
-                        .scheduleSyncDelayedTask(
-                                plugin,
-                                () -> {
-                                    plugin.fertileList.remove(player);
-                                },
-                                duration * 20);
+            PotionEffectType potionEffectType = LootUtils.getPotionEffectType(potionTypeName);
+            if (potionEffectType == null) {
                 continue;
             }
 

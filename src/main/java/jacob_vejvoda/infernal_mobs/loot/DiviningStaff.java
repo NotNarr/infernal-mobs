@@ -175,9 +175,8 @@ public class DiviningStaff {
                     boolean took = false;
                     for (ItemStack i : p.getInventory())
                         if (i != null && i.getType().equals(Material.BLAZE_POWDER)) {
-                            if (i.getAmount() == 1) {
-                                p.getInventory().remove(i);
-                            } else i.setAmount(i.getAmount() - 1);
+                            // remove(ItemStack) would wipe every identical stack, so just shrink this one
+                            i.setAmount(i.getAmount() - 1);
                             took = true;
                             break;
                         }

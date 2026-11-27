@@ -205,6 +205,16 @@ public class InfernalMobs extends JavaPlugin implements Listener {
 
     public void giveMobPowers(Entity ent) {
         UUID id = ent.getUniqueId();
+        int existingIndex = idSearch(id);
+        if (existingIndex != -1) {
+            // A stale entry (entity object replaced after a chunk unload/reload) would block
+            // re-registration forever, so drop it and register the live entity instead.
+            InfernalMob existing = this.infernalList.get(existingIndex);
+            if (existing.entity == ent || existing.entity.isValid()) {
+                return;
+            }
+            this.infernalList.remove(existingIndex);
+        }
         if (idSearch(id) == -1) {
             List<String> aList = null;
             for (MetadataValue v : ent.getMetadata("infernalMetadata")) {
@@ -258,6 +268,10 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                             this,
                             () -> {
                                 String entName1 = e.getType().name();
+                                if (idSearch(id) != -1) {
+                                    // Already infernal (e.g. spawner + natural spawn both fired)
+                                    return;
+                                }
                                 if ((!e.isDead())
                                         && (e.isValid())
                                         && (((getConfig()
@@ -276,8 +290,8 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                                             int sc =
                                                     getConfig()
                                                             .getInt("levelChance." + aList.size());
-                                            int randomNum2 = new Random().nextInt(sc - min) + min;
-                                            if (randomNum2 != 1) {
+                                            // sc <= 1 means "always"; rand is inclusive on both ends
+                                            if (sc > 1 && rand(min, sc) != 1) {
                                                 return;
                                             }
                                         }
@@ -384,7 +398,7 @@ public class InfernalMobs extends JavaPlugin implements Listener {
         } else {
             if (getConfig().getBoolean("healthByDistance")) {
                 Location l = ent.getWorld().getSpawnLocation();
-                int m = (int) l.distance(ent.getLocation()) / getConfig().getInt("addDistance");
+                int m = (int) l.distance(ent.getLocation()) / Math.max(1, getConfig().getInt("addDistance"));
                 if (m < 1) {
                     m = 1;
                 }
@@ -644,8 +658,7 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                             } else if (ability.equals("tosser")) {
                                 if (randomNum < 6) {
                                     double radius = 6D;
-                                    ArrayList<Player> near =
-                                            (ArrayList<Player>) mob.getWorld().getPlayers();
+                                    List<Player> near = mob.getWorld().getPlayers();
                                     for (Player player : near) {
                                         if (player.getLocation().distance(mob.getLocation())
                                                 <= radius) {
@@ -665,8 +678,7 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                             } else if (ability.equals("gravity")) {
                                 if (randomNum >= 9) {
                                     double radius = 10D;
-                                    ArrayList<Player> near =
-                                            (ArrayList<Player>) mob.getWorld().getPlayers();
+                                    List<Player> near = mob.getWorld().getPlayers();
                                     for (Player player : near) {
                                         if (player.getLocation().distance(mob.getLocation())
                                                 <= radius) {
@@ -694,8 +706,7 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                                     || (ability.equals("necromancer"))) {
                                 if ((randomNum == 6) && (!mob.isDead())) {
                                     double radius = 20D;
-                                    ArrayList<Player> near =
-                                            (ArrayList<Player>) mob.getWorld().getPlayers();
+                                    List<Player> near = mob.getWorld().getPlayers();
                                     for (Player player : near) {
                                         if ((player.getLocation().distance(mob.getLocation())
                                                         <= radius)
@@ -736,17 +747,17 @@ public class InfernalMobs extends JavaPlugin implements Listener {
 
     public boolean isSmall(Entity mob) {
         return (isBaby(mob))
-                && (mob.getType().equals(EntityType.BAT))
-                && (mob.getType().equals(EntityType.CAVE_SPIDER))
-                && (mob.getType().equals(EntityType.CHICKEN))
-                && (mob.getType().equals(EntityType.COW))
-                && (mob.getType().equals(EntityType.MOOSHROOM))
-                && (mob.getType().equals(EntityType.PIG))
-                && (mob.getType().equals(EntityType.OCELOT))
-                && (mob.getType().equals(EntityType.SHEEP))
-                && (mob.getType().equals(EntityType.SILVERFISH))
-                && (mob.getType().equals(EntityType.SPIDER))
-                && (mob.getType().equals(EntityType.WOLF));
+                || (mob.getType().equals(EntityType.BAT))
+                || (mob.getType().equals(EntityType.CAVE_SPIDER))
+                || (mob.getType().equals(EntityType.CHICKEN))
+                || (mob.getType().equals(EntityType.COW))
+                || (mob.getType().equals(EntityType.MOOSHROOM))
+                || (mob.getType().equals(EntityType.PIG))
+                || (mob.getType().equals(EntityType.OCELOT))
+                || (mob.getType().equals(EntityType.SHEEP))
+                || (mob.getType().equals(EntityType.SILVERFISH))
+                || (mob.getType().equals(EntityType.SPIDER))
+                || (mob.getType().equals(EntityType.WOLF));
     }
 
     public void moveToward(final Entity e, final Location to, final double speed) {
@@ -812,7 +823,7 @@ public class InfernalMobs extends JavaPlugin implements Listener {
         int power;
         if (getConfig().getBoolean("powerByDistance")) {
             Location l = e.getWorld().getSpawnLocation();
-            int m = (int) l.distance(e.getLocation()) / getConfig().getInt("addDistance");
+            int m = (int) l.distance(e.getLocation()) / Math.max(1, getConfig().getInt("addDistance"));
             if (m < 1) {
                 m = 1;
             }
@@ -865,19 +876,15 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                                 "armoured",
                                 "poisonous"));
         List<String> abilityList = new ArrayList<>();
-        int min = 1;
-        for (int i = 0; i < amount; i++) {
-            int max = allAbilitiesList.size();
-            int randomNum = new Random().nextInt(max - min) + min;
-            String ab = allAbilitiesList.get(randomNum);
+        Random random = new Random();
+        // Stop when the pool runs out so a high power count can't crash or loop forever.
+        while (abilityList.size() < amount && !allAbilitiesList.isEmpty()) {
+            int randomNum = random.nextInt(allAbilitiesList.size());
+            String ab = allAbilitiesList.remove(randomNum);
             if (getConfig().contains(ab)) {
                 if ((getConfig().getString(ab, "always").equals("always"))
                         || (getConfig().getBoolean(ab))) {
                     abilityList.add(ab);
-                    allAbilitiesList.remove(randomNum);
-                } else {
-                    allAbilitiesList.remove(randomNum);
-                    i = i - 1;
                 }
             } else this.getLogger().log(Level.WARNING, "Ability: " + ab + " is not set!");
         }
@@ -940,10 +947,13 @@ public class InfernalMobs extends JavaPlugin implements Listener {
 
     public void giveMobGear(Entity mob, boolean naturalSpawn) {
         UUID mobId = mob.getUniqueId();
-        List<String> mobAbilityList = null;
+        List<String> mobAbilityList = new ArrayList<>();
         boolean armoured = false;
         if (idSearch(mobId) != -1) {
-            mobAbilityList = findMobAbilities(mobId);
+            List<String> found = findMobAbilities(mobId);
+            if (found != null) {
+                mobAbilityList = found;
+            }
             if (mobAbilityList.contains("armoured")) {
                 armoured = true;
                 ((LivingEntity) mob).setCanPickupItems(false);
@@ -1016,6 +1026,10 @@ public class InfernalMobs extends JavaPlugin implements Listener {
             List<String> mounts;
 
             mounts = getConfig().getStringList("enabledMounts");
+            if (mounts.isEmpty()) {
+                this.getLogger().warning("Can't spawn mount: enabledMounts is empty!");
+                return;
+            }
 
             Random randomGenerator = new Random();
             int index = randomGenerator.nextInt(mounts.size());
@@ -1026,12 +1040,14 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                 mount = s[0];
                 type = s[1];
             }
-            if (EntityType.valueOf(mount.toUpperCase()) != null
-                    && (!EntityType.valueOf(mount.toUpperCase()).equals(EntityType.ENDER_DRAGON))) {
-                Entity liveMount =
-                        mob.getWorld()
-                                .spawnEntity(
-                                        mob.getLocation(), EntityType.valueOf(mount.toUpperCase()));
+            // EntityType.valueOf throws on unknown names, it never returns null
+            EntityType mountType = null;
+            try {
+                mountType = EntityType.valueOf(mount.toUpperCase());
+            } catch (IllegalArgumentException ignored) {
+            }
+            if (mountType != null && (!mountType.equals(EntityType.ENDER_DRAGON))) {
+                Entity liveMount = mob.getWorld().spawnEntity(mob.getLocation(), mountType);
 
                 this.mountList.put(liveMount, mob);
                 liveMount.addPassenger(mob);

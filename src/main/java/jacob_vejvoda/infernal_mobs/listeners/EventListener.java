@@ -83,7 +83,8 @@ public class EventListener implements Listener {
         if (e.getBreeder() instanceof Player) {
             Player p = (Player) e.getBreeder();
             if (plugin.fertileList.contains(p)) {
-                for (int i = 0; i < plugin.rand(1, 4); i++) {
+                int extraBabies = plugin.rand(1, 4);
+                for (int i = 0; i < extraBabies; i++) {
                     LivingEntity babe =
                             (LivingEntity)
                                     e.getEntity()
@@ -115,6 +116,8 @@ public class EventListener implements Listener {
                         if (neededItem != null
                                 && neededItem.getItemMeta() != null
                                 && check.getItemMeta() != null
+                                && check.getItemMeta().hasDisplayName()
+                                && neededItem.getItemMeta().hasDisplayName()
                                 && check.getItemMeta()
                                         .getDisplayName()
                                         .equals(neededItem.getItemMeta().getDisplayName())
@@ -298,6 +301,8 @@ public class EventListener implements Listener {
                 if (spawner != null) {
                     String name = plugin.getLocationName(spawner.getLocation());
                     if (plugin.saveFile.getString("infernalSpawners." + name) != null) {
+                        // Infernal spawner: handle it here and stop, otherwise the natural-spawn
+                        // path below would roll a second time for the same mob.
                         if (this.spawnerMap.get(name) == null) {
                             plugin.makeInfernal(event.getEntity(), true);
                             this.spawnerMap.put(name, plugin.serverTime);
@@ -313,6 +318,7 @@ public class EventListener implements Listener {
                                 event.setCancelled(true);
                             }
                         }
+                        return;
                     }
                 }
             }
@@ -407,7 +413,8 @@ public class EventListener implements Listener {
                         String deathMessage = deathMessagesList.get(index);
                         deathMessage = LootUtils.hex(deathMessage);
 
-                        String mobName = event.getEntity().getType().getName().replace("_", " ");
+                        String mobName =
+                                event.getEntity().getType().name().replace("_", " ").toLowerCase();
                         mobName = mobName.substring(0, 1).toUpperCase() + mobName.substring(1);
                         int mobLevel = aList.size();
                         String abilities = plugin.generateString(4, aList);
@@ -465,23 +472,30 @@ public class EventListener implements Listener {
                     if ((event.getEntity().getKiller() instanceof Player)) {
                         player = event.getEntity().getKiller();
                     }
-                    if ((player != null)
-                            && (player.getGameMode().equals(GameMode.CREATIVE))
-                            && (plugin.getConfig().getBoolean("noCreativeDrops"))) {
-                        return;
-                    }
-                    ItemStack drop =
-                            plugin.getRandomLoot(
-                                    player, event.getEntity().getType().getName(), aList.size());
-                    if (drop != null) {
-                        int min = 1;
-                        int max = plugin.getConfig().getInt("dropChance");
-                        int randomNum = new Random().nextInt(max - min + 1) + min;
-                        if ((dropSpot != null) && (randomNum == 1)) {
-                            Item droppedItem =
-                                    event.getEntity().getWorld().dropItemNaturally(dropSpot, drop);
-                            plugin.keepAlive(droppedItem);
+                    // Creative kills skip the loot, but must still fall through to removeMob()
+                    // below, otherwise the mob stays in infernalList and save.yml forever.
+                    boolean skipDrops =
+                            (player != null)
+                                    && (player.getGameMode().equals(GameMode.CREATIVE))
+                                    && (plugin.getConfig().getBoolean("noCreativeDrops"));
+                    if (!skipDrops) {
+                        ItemStack drop =
+                                plugin.getRandomLoot(
+                                        player, event.getEntity().getType().name(), aList.size());
+                        if (drop != null) {
+                            int min = 1;
+                            int max = Math.max(1, plugin.getConfig().getInt("dropChance"));
+                            int randomNum = new Random().nextInt(max - min + 1) + min;
+                            if ((dropSpot != null) && (randomNum == 1)) {
+                                Item droppedItem =
+                                        event.getEntity()
+                                                .getWorld()
+                                                .dropItemNaturally(dropSpot, drop);
+                                plugin.keepAlive(droppedItem);
+                            }
                         }
+                        // XP multiplier applies to every qualifying kill, not only when a loot
+                        // entry happened to roll
                         int xpm = plugin.getConfig().getInt("xpMultiplier");
                         int xp = event.getDroppedExp() * xpm;
                         event.setDroppedExp(xp);

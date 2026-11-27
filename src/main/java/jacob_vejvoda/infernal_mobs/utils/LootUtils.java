@@ -46,7 +46,7 @@ public class LootUtils {
      * Gets particle type from configuration
      */
     public static String getParticleFromConfig(String configPath, FileConfiguration config) {
-        return config.getString(configPath + ".particle", "DRIP_LAVA");
+        return config.getString(configPath + ".particle", "DRIPPING_LAVA");
     }
 
     /**
