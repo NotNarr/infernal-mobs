@@ -17,6 +17,10 @@ import org.bukkit.entity.Player;
 
 public class SpawnCommand extends BaseCommand {
 
+    /** Matches a level argument: 5, lvl5, lvl:5, level5, level:5, l5 */
+    private static final java.util.regex.Pattern LEVEL_PATTERN =
+            java.util.regex.Pattern.compile("(?i)^(?:(?:lvl|level|l)[:=]?)?(\\d+)$");
+
     private final LocaleManager localeManager;
 
     public SpawnCommand(InfernalMobs plugin, LocaleManager localeManager) {
@@ -98,8 +102,20 @@ public class SpawnCommand extends BaseCommand {
             return null;
         }
 
+        // Arguments can be abilities and/or a level ("5", "lvl5", "level:5"). The last level
+        // given wins.
         LinkedHashSet<String> resolved = new LinkedHashSet<>();
+        Integer level = null;
         for (String raw : rawAbilities) {
+            java.util.regex.Matcher levelMatcher = LEVEL_PATTERN.matcher(raw);
+            if (levelMatcher.matches()) {
+                try {
+                    level = plugin.clampLevel(Integer.parseInt(levelMatcher.group(1)));
+                } catch (NumberFormatException e) {
+                    level = plugin.getMaxLevel();
+                }
+                continue;
+            }
             String ability = CommandUtils.resolveAbility(raw);
             if (ability == null) {
                 sender.sendMessage(localeManager.getMessage("commands.spawn.unknown-ability", raw));
@@ -117,7 +133,10 @@ public class SpawnCommand extends BaseCommand {
         }
 
         ArrayList<String> abList = new ArrayList<>(resolved);
-        if (abList.isEmpty()) {
+        if (level != null) {
+            // level given: typed abilities are kept, the rest are rolled to match the level
+            abList = new ArrayList<>(plugin.getAbilitiesForLevel(level, abList));
+        } else if (abList.isEmpty()) {
             abList.addAll(plugin.getAbilitiesAmount(ent));
         }
 
@@ -133,6 +152,10 @@ public class SpawnCommand extends BaseCommand {
 
         plugin.giveMobGear(ent, false);
         plugin.addHealth(ent, abList);
+        if (level != null) {
+            // scale health with the level (capped) instead of the flat config multiplier
+            plugin.applyHealthMultiplier(ent, plugin.getLevelHealthMultiplier(level));
+        }
         return abList;
     }
 
@@ -160,6 +183,7 @@ public class SpawnCommand extends BaseCommand {
             newTab.add("~");
         } else if (args.length >= 7) {
             if (args[args.length - 1].isEmpty()) {
+                newTab.addAll(Arrays.asList("1", "5", "10", "20"));
                 newTab.addAll(CommandUtils.ALL_ABILITIES);
             } else {
                 newTab.addAll(

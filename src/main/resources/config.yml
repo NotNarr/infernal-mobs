@@ -412,6 +412,26 @@ maxPowers: 7
 # Health multiplier for Infernal mobs (base health × this value)
 healthMultiplier: 4
 
+# Levels for /im spawn and /im spawnhere. Give a level instead of abilities, e.g.
+#   /im spawnhere zombie 5            -> random abilities for level 5
+#   /im spawnhere zombie 5 1up ender  -> level 5, but 1up and ender are guaranteed
+# Abilities you type yourself always count towards the level's total.
+levels:
+  # Highest level you can spawn
+  maxLevel: 20
+  # How many random abilities each level gets. Left side is a level or a range of levels,
+  # right side is a number or a range of abilities (picked randomly in the range).
+  abilities:
+    "1": "1"
+    "2-5": "3-5"
+    "6-10": "5-8"
+    "11-20": "8-12"
+  # Health = base health × (healthBase + healthPerLevel × (level - 1)), never above healthCap.
+  # Keeps high levels tough but still killable (zombie at level 20 ≈ 270 HP with these values).
+  healthBase: 4
+  healthPerLevel: 0.5
+  healthCap: 20
+
 # Whether health increases based on number of powers
 healthByPower: false
 

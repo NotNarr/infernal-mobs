@@ -838,6 +838,108 @@ public class InfernalMobs extends JavaPlugin implements Listener {
     }
 
     private List<String> getAbilities(int amount) {
+        return getAbilities(amount, new ArrayList<>());
+    }
+
+    /**
+     * Rolls random abilities for a spawn-by-level. {@code forced} abilities (typed by the admin)
+     * are always kept and count towards the level's ability total; the rest are filled in at
+     * random from the enabled abilities.
+     */
+    public List<String> getAbilitiesForLevel(int level, List<String> forced) {
+        int total = rollLevelAbilityCount(level);
+        List<String> result = new ArrayList<>(forced);
+        int missing = total - result.size();
+        if (missing > 0) {
+            result.addAll(getAbilities(missing, forced));
+        }
+        return result;
+    }
+
+    /** Highest level that /im spawn accepts (levels.maxLevel in config.yml). */
+    public int getMaxLevel() {
+        return Math.max(1, getConfig().getInt("levels.maxLevel", 20));
+    }
+
+    /** Clamps a requested level into 1..maxLevel. */
+    public int clampLevel(int level) {
+        return Math.max(1, Math.min(level, getMaxLevel()));
+    }
+
+    /**
+     * Health multiplier for a level: healthBase + healthPerLevel * (level - 1), capped at
+     * healthCap so very high levels stay killable.
+     */
+    public double getLevelHealthMultiplier(int level) {
+        level = clampLevel(level);
+        double base = getConfig().getDouble("levels.healthBase", 4.0D);
+        double perLevel = getConfig().getDouble("levels.healthPerLevel", 0.5D);
+        double cap = getConfig().getDouble("levels.healthCap", 20.0D);
+        return Math.max(1.0D, Math.min(cap, base + perLevel * (level - 1)));
+    }
+
+    /** Sets a mob's max/current health to base health * multiplier. */
+    public void applyHealthMultiplier(Entity ent, double multiplier) {
+        if (!(ent instanceof LivingEntity living)) {
+            return;
+        }
+        org.bukkit.attribute.AttributeInstance attr =
+                living.getAttribute(org.bukkit.attribute.Attribute.MAX_HEALTH);
+        if (attr == null) {
+            return;
+        }
+        double health = Math.max(1.0D, attr.getDefaultValue() * multiplier);
+        attr.setBaseValue(health);
+        living.setHealth(health);
+    }
+
+    /** Picks the number of abilities for a level from the levels.abilities ranges. */
+    private int rollLevelAbilityCount(int level) {
+        level = clampLevel(level);
+        org.bukkit.configuration.ConfigurationSection section =
+                getConfig().getConfigurationSection("levels.abilities");
+        int[] best = null; // {levelMin, minAbilities, maxAbilities}
+        if (section != null) {
+            for (String key : section.getKeys(false)) {
+                int[] levelRange = parseRange(key);
+                int[] abilityRange = parseRange(String.valueOf(section.get(key)));
+                if (levelRange == null || abilityRange == null) {
+                    this.getLogger().warning("Invalid levels.abilities entry: " + key);
+                    continue;
+                }
+                if (level >= levelRange[0] && level <= levelRange[1]) {
+                    return rand(abilityRange[0], abilityRange[1]);
+                }
+                // remember the closest range below the level as a fallback
+                if (levelRange[1] < level && (best == null || levelRange[0] > best[0])) {
+                    best = new int[] {levelRange[0], abilityRange[0], abilityRange[1]};
+                }
+            }
+        }
+        if (best != null) {
+            return rand(best[1], best[2]);
+        }
+        return 1;
+    }
+
+    /** Parses "5" or "2-5" into {min, max}; null if it isn't a valid range. */
+    private int[] parseRange(String text) {
+        try {
+            String s = text.trim();
+            int dash = s.indexOf('-', 1);
+            if (dash == -1) {
+                int n = Integer.parseInt(s);
+                return new int[] {n, n};
+            }
+            int a = Integer.parseInt(s.substring(0, dash).trim());
+            int b = Integer.parseInt(s.substring(dash + 1).trim());
+            return new int[] {Math.min(a, b), Math.max(a, b)};
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private List<String> getAbilities(int amount, List<String> exclude) {
         List<String> allAbilitiesList =
                 new ArrayList<>(
                         Arrays.asList(
@@ -875,6 +977,7 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                                 "blinding",
                                 "armoured",
                                 "poisonous"));
+        allAbilitiesList.removeAll(exclude);
         List<String> abilityList = new ArrayList<>();
         Random random = new Random();
         // Stop when the pool runs out so a high power count can't crash or loop forever.

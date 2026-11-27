@@ -56,6 +56,9 @@ public class SpawnHereCommand extends BaseCommand {
             for (int i = 2; i < args.length - 1; i++) {
                 remaining.remove(args[i].toLowerCase());
             }
+            if (args[args.length - 1].isEmpty()) {
+                newTab.addAll(Arrays.asList("1", "5", "10", "20"));
+            }
             newTab.addAll(CommandUtils.filterStartsWith(remaining, args[args.length - 1]));
         }
         return newTab;

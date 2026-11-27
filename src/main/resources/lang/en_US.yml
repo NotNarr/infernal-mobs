@@ -46,9 +46,9 @@ commands:
     failed: "{p} &cCan't spawn a {0}!"
     invalid-coordinates: "{p} &cInvalid coordinates!"
     unknown-ability: "{p} &cUnknown ability: {0}"
-    usage: "/im spawn <mob> <world> <x> <y> <z> [abilities]"
+    usage: "/im spawn <mob> <world> <x> <y> <z> [level] [abilities]"
 
   spawnhere:
     success: "{p} &eSpawned a {0} at your location with the abilities:"
-    usage: "/im spawnhere <mob> [abilities]"
+    usage: "/im spawnhere <mob> [level] [abilities]"
   
