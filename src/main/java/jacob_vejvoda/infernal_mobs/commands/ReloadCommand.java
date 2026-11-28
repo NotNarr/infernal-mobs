@@ -19,6 +19,7 @@ public class ReloadCommand extends BaseCommand {
     public boolean execute(CommandSender sender, String[] args) {
         try {
             plugin.reloadConfig();
+            plugin.reloadMobLevels();
             plugin.getLogger().info("config.yml reloaded successfully.");
         } catch (Exception e) {
             plugin.getLogger().log(Level.SEVERE, "Failed to reload config.yml!", e);

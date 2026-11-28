@@ -409,7 +409,7 @@ public class EventListener implements Listener {
 
                         String mobName = event.getEntity().getType().getName().replace("_", " ");
                         mobName = mobName.substring(0, 1).toUpperCase() + mobName.substring(1);
-                        int mobLevel = aList.size();
+                        int mobLevel = plugin.getMobLevel(id);
                         String abilities = plugin.generateString(4, aList);
                         String prefix = plugin.getConfig().getString("namePrefix");
                         if (plugin.getConfig().contains("levelPrefixes." + mobLevel)) {
@@ -470,6 +470,9 @@ public class EventListener implements Listener {
                             && (plugin.getConfig().getBoolean("noCreativeDrops"))) {
                         return;
                     }
+                    // Loot powersMin/powersMax are intentionally compared against the ability
+                    // count,
+                    // not the mob's level, to keep existing loot.yml files working unchanged.
                     ItemStack drop =
                             plugin.getRandomLoot(
                                     player, event.getEntity().getType().getName(), aList.size());

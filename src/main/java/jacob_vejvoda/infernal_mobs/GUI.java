@@ -66,6 +66,7 @@ public class GUI implements Listener {
 
     private static void showBossBar(Player p, Entity e) {
         List<String> oldMobAbilityList = plugin.findMobAbilities(e.getUniqueId());
+        int mobLevel = plugin.getMobLevel(e.getUniqueId());
 
         String title =
                 plugin.getConfig()
@@ -80,15 +81,15 @@ public class GUI implements Listener {
         // Prefix handling
         String prefix = plugin.getConfig().getString("namePrefix", "&fInfernal");
 
-        if (plugin.getConfig().contains("levelPrefixes." + oldMobAbilityList.size())) {
-            prefix = plugin.getConfig().getString("levelPrefixes." + oldMobAbilityList.size());
+        if (plugin.getConfig().contains("levelPrefixes." + mobLevel)) {
+            prefix = plugin.getConfig().getString("levelPrefixes." + mobLevel);
         }
 
         prefix = LootUtils.hex(prefix);
 
         title = title.replace("<prefix>", prefix);
         title = title.replace("<mobName>", mobName);
-        title = title.replace("<mobLevel>", String.valueOf(oldMobAbilityList.size()));
+        title = title.replace("<mobLevel>", String.valueOf(mobLevel));
 
         String abilities = plugin.generateString(5, oldMobAbilityList);
 
@@ -131,7 +132,7 @@ public class GUI implements Listener {
             }
 
             // Per-level override
-            String levelPath = "bossBarSettings.perLevel." + oldMobAbilityList.size();
+            String levelPath = "bossBarSettings.perLevel." + mobLevel;
 
             if (plugin.getConfig().contains(levelPath + ".color")) {
                 try {
@@ -274,10 +275,11 @@ public class GUI implements Listener {
 
         String mobName = entity.getType().getName().replace("_", " ");
         String abilities = plugin.generateString(5, abilityList);
+        int mobLevel = plugin.getMobLevel(entity.getUniqueId());
 
         String prefix = plugin.getConfig().getString("namePrefix", "&fInfernal");
-        if (plugin.getConfig().contains("levelPrefixes." + abilityList.size())) {
-            prefix = plugin.getConfig().getString("levelPrefixes." + abilityList.size());
+        if (plugin.getConfig().contains("levelPrefixes." + mobLevel)) {
+            prefix = plugin.getConfig().getString("levelPrefixes." + mobLevel);
         }
 
         float health = (float) ((Damageable) entity).getHealth();
@@ -287,7 +289,7 @@ public class GUI implements Listener {
         text =
                 text.replace(
                         "<mobName>", mobName.substring(0, 1).toUpperCase() + mobName.substring(1));
-        text = text.replace("<mobLevel>", String.valueOf(abilityList.size()));
+        text = text.replace("<mobLevel>", String.valueOf(mobLevel));
         text = text.replace("<abilities>", abilities);
         text = text.replace("<prefix>", prefix);
         text = text.replace("<health>", String.valueOf(roundHealth));
@@ -312,6 +314,7 @@ public class GUI implements Listener {
 
     public String getMobNameTag(Entity entity) {
         List<String> oldMobAbilityList = plugin.findMobAbilities(entity.getUniqueId());
+        int mobLevel = plugin.getMobLevel(entity.getUniqueId());
         String title = null;
         try {
             title = plugin.getConfig().getString("nameTagsName", "&fInfernal <mobName>");
@@ -321,7 +324,7 @@ public class GUI implements Listener {
                     title.replace(
                             "<mobName>",
                             mobName.substring(0, 1).toUpperCase() + mobName.substring(1));
-            title = title.replace("<mobLevel>", "" + oldMobAbilityList.size());
+            title = title.replace("<mobLevel>", "" + mobLevel);
             String abilities;
             int count = 4;
             do {
@@ -333,8 +336,8 @@ public class GUI implements Listener {
                             "<abilities>",
                             abilities.substring(0, 1).toUpperCase() + abilities.substring(1));
             String prefix = plugin.getConfig().getString("namePrefix");
-            if (plugin.getConfig().contains("levelPrefixes." + oldMobAbilityList.size()))
-                prefix = plugin.getConfig().getString("levelPrefixes." + oldMobAbilityList.size());
+            if (plugin.getConfig().contains("levelPrefixes." + mobLevel))
+                prefix = plugin.getConfig().getString("levelPrefixes." + mobLevel);
             prefix = LootUtils.hex(prefix);
             title =
                     title.replace(

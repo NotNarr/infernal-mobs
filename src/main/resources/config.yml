@@ -18,7 +18,7 @@
 # if not mentioned they won't work for that option!
 #
 # <mobName> - Gets replaced with the capitalized entity type name (e.g., "Zombie", "Spider")
-# <mobLevel> - Gets replaced with the number of abilities the infernal mob has
+# <mobLevel> - Gets replaced with the level of the infernal mob
 # <abilities> - Gets replaced with a list of the mob's abilities (limited to fit within character limits)
 # <prefix> - Gets replaced with the configured prefix from either "namePrefix" config or the level-specific "levelPrefixes"
 # <player> - Name of the player who killed the mob
@@ -38,17 +38,52 @@ chance: 100
 mobChances:
   Ghast: 100
 
-# Used to control how rare specific power levels are. (Uncomment to use)
-# After a mob passes the above initial chance checks and has powers assigned, this is checked
-# Format: '<number of abilities>: <weight>'
-# Number of abilities of the mob are received from minPowers and maxPowers setting
+# Used to control how rare specific levels are. (Uncomment to use)
+# After a mob passes the above initial chance checks and has powers assigned, its level is
+# derived from the number of abilities rolled, then this is checked.
+# Format: '<level>: <weight>'
 # If the check fails, the mob will NOT become Infernal at all
 #levelChance:
-#  '3': 1  # Always accept mobs with 3 abilities (1/1 chance)
-#  '4': 2  # 1/2 chance to keep mobs with 4 abilities  
-#  '5': 4  # 1/4 chance to keep mobs with 5 abilities
-#  '6': 8  # 1/8 chance to keep mobs with 6 abilities
-#  '7': 16  # 1/16 chance to keep mobs with 7 abilities
+#  '3': 1  # Always accept level 3 mobs (1/1 chance)
+#  '4': 2  # 1/2 chance to keep level 4 mobs
+#  '5': 4  # 1/4 chance to keep level 5 mobs
+#  '6': 8  # 1/8 chance to keep level 6 mobs
+#  '7': 16  # 1/16 chance to keep level 7 mobs
+
+# Real level system. A mob's level is stored on the mob and drives levelPrefixes, levelChance,
+# bossBarSettings.perLevel, the <mobLevel> placeholder and health scaling.
+# All keys below fall back to sensible built-in defaults when missing, so old configs keep working.
+levels:
+  # Highest level a mob can be given
+  maxLevel: 20
+  # Ability count range rolled for each level (used in reverse to derive a level from a mob's
+  # ability count). Format: '<level>: '<min>-<max>'' or '<level>: '<count>''
+  abilities:
+    '1': '1'
+    '2': '3-5'
+    '3': '3-5'
+    '4': '3-5'
+    '5': '3-5'
+    '6': '5-8'
+    '7': '5-8'
+    '8': '5-8'
+    '9': '5-8'
+    '10': '5-8'
+    '11': '8-12'
+    '12': '8-12'
+    '13': '8-12'
+    '14': '8-12'
+    '15': '8-12'
+    '16': '8-12'
+    '17': '8-12'
+    '18': '8-12'
+    '19': '8-12'
+    '20': '8-12'
+  # Health multipliers applied to the mob's vanilla max health:
+  # multiplier = min(healthCap, healthBase + healthPerLevel * (level - 1))
+  healthBase: 4.0
+  healthPerLevel: 0.5
+  healthCap: 20.0
 
 # Default prefix for Infernal mobs.
 namePrefix: '&fInfernal'
@@ -409,7 +444,8 @@ minPowers: 3
 # Maximum number of powers for Infernal mobs
 maxPowers: 7
 
-# Health multiplier for Infernal mobs (base health × this value)
+# Legacy base health multiplier. Used as the fallback for levels.healthBase when the levels
+# section (or levels.healthBase) is not present.
 healthMultiplier: 4
 
 # Whether health increases based on number of powers

@@ -28,6 +28,7 @@ public class CommandManager implements TabExecutor {
         registerCommand(new SetLootCommand(plugin, localeManager));
         registerCommand(new SetSpawnerCommand(plugin, localeManager));
         registerCommand(new SpawnCommand(plugin, localeManager));
+        registerCommand(new SpawnHereCommand(plugin, localeManager));
         registerCommand(new HelpCommand(plugin, localeManager));
     }
 

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -75,6 +76,7 @@ public class InfernalMobs extends JavaPlugin implements Listener {
     private LootUtils lootUtils;
     private DiviningStaff diviningStaff;
     private final MagicManager magic = new MagicManager(this);
+    private MobLevels mobLevels;
 
     public void onEnable() {
         getServer().getPluginManager().registerEvents(this, this);
@@ -224,11 +226,19 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                     aList = getAbilitiesAmount(ent);
                 }
             }
+            int level = -1;
+            if (this.saveFile != null) {
+                level = this.saveFile.getInt(levelKey(id), -1);
+            }
+            if (level <= 0) {
+                // Old save entries have no stored level, so derive one from the ability count.
+                level = deriveLevelFromAbilityCount(aList.size());
+            }
             InfernalMob newMob;
             if (aList.contains("1up")) {
-                newMob = new InfernalMob(ent, id, true, aList, 2, getEffect());
+                newMob = new InfernalMob(ent, id, true, aList, 2, getEffect(), level);
             } else {
-                newMob = new InfernalMob(ent, id, true, aList, 1, getEffect());
+                newMob = new InfernalMob(ent, id, true, aList, 1, getEffect(), level);
             }
             if (aList.contains("flying")) {
                 makeFly(ent);
@@ -272,10 +282,11 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                                     int randomNum = rand(min, max);
                                     if (randomNum == 1) {
                                         List<String> aList = getAbilitiesAmount(e);
-                                        if (getConfig().contains("levelChance." + aList.size())) {
-                                            int sc =
-                                                    getConfig()
-                                                            .getInt("levelChance." + aList.size());
+                                        // Natural spawns derive their level from the number of
+                                        // abilities rolled, mapping ability count back to a level.
+                                        int mobLevel = deriveLevelFromAbilityCount(aList.size());
+                                        if (getConfig().contains("levelChance." + mobLevel)) {
+                                            int sc = getConfig().getInt("levelChance." + mobLevel);
                                             int randomNum2 = new Random().nextInt(sc - min) + min;
                                             if (randomNum2 != 1) {
                                                 return;
@@ -290,7 +301,8 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                                                             true,
                                                             aList,
                                                             2,
-                                                            InfernalMobs.this.getEffect());
+                                                            InfernalMobs.this.getEffect(),
+                                                            mobLevel);
                                         } else {
                                             newMob =
                                                     new InfernalMob(
@@ -299,7 +311,8 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                                                             true,
                                                             aList,
                                                             1,
-                                                            InfernalMobs.this.getEffect());
+                                                            InfernalMobs.this.getEffect(),
+                                                            mobLevel);
                                         }
 
                                         SpawnEvent infernalEvent = new SpawnEvent(e, newMob);
@@ -391,8 +404,9 @@ public class InfernalMobs extends JavaPlugin implements Listener {
                 int add = getConfig().getInt("healthToAdd");
                 setHealth = m * add;
             } else {
-                int healthMultiplier = getConfig().getInt("healthMultiplier");
-                setHealth = (float) (maxHealth * healthMultiplier);
+                // Health scales with the mob's level using the levels.healthBase/PerLevel/Cap
+                // multipliers (relative to the mob's vanilla max health).
+                setHealth = (float) (maxHealth * getHealthMultiplier(ent.getUniqueId()));
             }
         }
         if (setHealth >= 1.0F) {
@@ -408,11 +422,33 @@ public class InfernalMobs extends JavaPlugin implements Listener {
         String list = getPowerString(ent, powerList);
         ent.setMetadata("infernalMetadata", new FixedMetadataValue(this, list));
         this.saveFile.set(ent.getUniqueId().toString(), list);
+        this.saveFile.set(levelKey(ent.getUniqueId()), getMobLevel(ent.getUniqueId()));
         try {
             this.saveFile.save(this.saveYML);
         } catch (IOException e) {
             this.getLogger().log(Level.SEVERE, "Failed to save mob data!", e);
         }
+    }
+
+    /**
+     * The health multiplier for a mob's level, i.e. the factor the vanilla max health is multiplied
+     * by. Missing config keys fall back to the built-in defaults, and an old {@code healthMultiplier}
+     * value is honoured as the base for backward compatibility.
+     */
+    public double getHealthMultiplier(UUID id) {
+        int level = getMobLevel(id);
+        double base =
+                getConfig()
+                        .getDouble(
+                                "levels.healthBase",
+                                getConfig()
+                                        .getDouble(
+                                                "healthMultiplier", MobLevels.DEFAULT_HEALTH_BASE));
+        double perLevel =
+                getConfig().getDouble("levels.healthPerLevel", MobLevels.DEFAULT_HEALTH_PER_LEVEL);
+        double cap = getConfig().getDouble("levels.healthCap", MobLevels.DEFAULT_HEALTH_CAP);
+        double multiplier = base + perLevel * Math.max(0, level - 1);
+        return Math.min(cap, multiplier);
     }
 
     private String getPowerString(Entity ent, List<String> powerList) {
@@ -431,6 +467,7 @@ public class InfernalMobs extends JavaPlugin implements Listener {
         String id = this.infernalList.get(mobIndex).id.toString();
         this.infernalList.remove(mobIndex);
         this.saveFile.set(id, null);
+        this.saveFile.set("level_" + id, null);
         try {
             this.saveFile.save(this.saveYML);
         } catch (IOException e) {
@@ -489,11 +526,12 @@ public class InfernalMobs extends JavaPlugin implements Listener {
             aList.add("sapper");
             aList.add("confusing");
         }
+        int ghostLevel = deriveLevelFromAbilityCount(aList.size());
         InfernalMob newMob;
         if (evil) {
-            newMob = new InfernalMob(g, g.getUniqueId(), false, aList, 1, "smoke:2:12");
+            newMob = new InfernalMob(g, g.getUniqueId(), false, aList, 1, "smoke:2:12", ghostLevel);
         } else {
-            newMob = new InfernalMob(g, g.getUniqueId(), false, aList, 1, "cloud:0:8");
+            newMob = new InfernalMob(g, g.getUniqueId(), false, aList, 1, "cloud:0:8", ghostLevel);
         }
         this.infernalList.add(newMob);
     }
@@ -904,6 +942,84 @@ public class InfernalMobs extends JavaPlugin implements Listener {
             }
         }
         return null;
+    }
+
+    /**
+     * The level to ability-count mapping, read from the {@code levels} config section. Missing keys
+     * fall back to the built-in defaults so old config.yml files keep working with no edits.
+     */
+    public MobLevels getMobLevels() {
+        if (this.mobLevels == null) {
+            Integer maxLevel =
+                    getConfig().isSet("levels.maxLevel")
+                            ? getConfig().getInt("levels.maxLevel")
+                            : null;
+            Map<Integer, String> rawAbilities = new LinkedHashMap<>();
+            ConfigurationSection section = getConfig().getConfigurationSection("levels.abilities");
+            if (section != null) {
+                for (String key : section.getKeys(false)) {
+                    try {
+                        rawAbilities.put(Integer.parseInt(key.trim()), section.getString(key));
+                    } catch (NumberFormatException ignored) {
+                        // Ignore keys that are not numeric levels.
+                    }
+                }
+            }
+            this.mobLevels = MobLevels.fromConfig(maxLevel, rawAbilities);
+        }
+        return this.mobLevels;
+    }
+
+    /** Drops the cached level mapping so the next lookup re-reads the config. */
+    public void reloadMobLevels() {
+        this.mobLevels = null;
+    }
+
+    /** Turns an ability count into a level using the configured {@code levels.abilities} ranges. */
+    public int deriveLevelFromAbilityCount(int abilityCount) {
+        return getMobLevels().deriveLevelFromAbilityCount(abilityCount);
+    }
+
+    /**
+     * The real level of an Infernal mob. Prefers the in-memory mob, then the value persisted in
+     * save.yml, and finally derives a level from the mob's ability count.
+     */
+    public int getMobLevel(UUID id) {
+        int index = idSearch(id);
+        if (index != -1) {
+            return this.infernalList.get(index).getLevel();
+        }
+        if (this.saveFile != null) {
+            int saved = this.saveFile.getInt(levelKey(id), -1);
+            if (saved > 0) {
+                return saved;
+            }
+        }
+        List<String> abilities = findMobAbilities(id);
+        if (abilities != null) {
+            return deriveLevelFromAbilityCount(abilities.size());
+        }
+        return 1;
+    }
+
+    /** Sets the level of the given mob (if it is infernal) and persists it to save.yml. */
+    public void setMobLevel(UUID id, int level) {
+        int index = idSearch(id);
+        if (index != -1) {
+            this.infernalList.get(index).setLevel(level);
+        }
+        if (this.saveFile != null) {
+            this.saveFile.set(levelKey(id), level);
+            try {
+                this.saveFile.save(this.saveYML);
+            } catch (IOException e) {
+                this.getLogger().log(Level.SEVERE, "Failed to save mob level!", e);
+            }
+        }
+    }
+
+    private String levelKey(UUID id) {
+        return "level_" + id.toString();
     }
 
     public Entity getTarget(final Player player) {

@@ -103,7 +103,9 @@ public class LootManager {
     }
 
     /**
-     * Checks if mob power level is within loot requirements
+     * Checks if the mob's power (ability count) is within loot requirements. The {@code powersMin} /
+     * {@code powersMax} loot keys are intentionally compared against the number of abilities rather
+     * than the mob's level, so existing loot.yml files keep working unchanged.
      */
     private boolean mobPowerLevelFine(int lootId, int mobPowers) {
         int min = 0;

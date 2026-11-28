@@ -42,9 +42,21 @@ public class SpawnCommand extends BaseCommand {
                             Integer.parseInt(args[3]),
                             Integer.parseInt(args[4]),
                             Integer.parseInt(args[5]));
-            ArrayList<String> abList = new ArrayList<>(Arrays.asList(args).subList(6, args.length));
 
-            if (spawn(sender, args[1], spoint, abList)) {
+            // Optional level argument directly after the coordinates, before the abilities.
+            int level = -1;
+            int abilityStart = 6;
+            if (args.length > 6) {
+                Integer typedLevel = parseLevel(args[6]);
+                if (typedLevel != null) {
+                    level = typedLevel;
+                    abilityStart = 7;
+                }
+            }
+            ArrayList<String> abList =
+                    new ArrayList<>(Arrays.asList(args).subList(abilityStart, args.length));
+
+            if (spawn(sender, args[1], spoint, abList, level)) {
                 sender.sendMessage(
                         localeManager.getMessage(
                                 "commands.spawn.success",
@@ -61,16 +73,19 @@ public class SpawnCommand extends BaseCommand {
         return true;
     }
 
-    private boolean spawn(CommandSender sender, String mob, Location l, ArrayList<String> abList) {
+    private boolean spawn(
+            CommandSender sender, String mob, Location l, ArrayList<String> abList, int level) {
         try {
             EntityType entityType = EntityType.valueOf(mob.toUpperCase());
             Entity ent = l.getWorld().spawnEntity(l, entityType);
-            InfernalMob newMob;
             UUID id = ent.getUniqueId();
+            // Use the typed level, or derive one from the number of abilities rolled.
+            int mobLevel = level > 0 ? level : plugin.deriveLevelFromAbilityCount(abList.size());
+            InfernalMob newMob;
             if (abList.contains("1up")) {
-                newMob = new InfernalMob(ent, id, true, abList, 2, plugin.getEffect());
+                newMob = new InfernalMob(ent, id, true, abList, 2, plugin.getEffect(), mobLevel);
             } else {
-                newMob = new InfernalMob(ent, id, true, abList, 1, plugin.getEffect());
+                newMob = new InfernalMob(ent, id, true, abList, 1, plugin.getEffect(), mobLevel);
             }
             if (abList.contains("flying")) {
                 plugin.makeFly(ent);
@@ -84,6 +99,15 @@ public class SpawnCommand extends BaseCommand {
         } catch (IllegalArgumentException e) {
             sender.sendMessage(localeManager.getMessage("commands.spawn.failed", mob));
             return false;
+        }
+    }
+
+    /** Returns the argument parsed as a level, or {@code null} when it is not a plain integer. */
+    private Integer parseLevel(String arg) {
+        try {
+            return Integer.valueOf(arg);
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 

@@ -168,6 +168,8 @@ public class MagicManager {
                                         "Infernal Mobs can't find mob type: " + mobName + "!");
                         return;
                     }
+                    // Preserve the original mob's level across the morph.
+                    int morphLevel = plugin.getMobLevel(id);
                     InfernalMob newMob;
                     if (aList.contains("1up")) {
                         newMob =
@@ -177,7 +179,8 @@ public class MagicManager {
                                         true,
                                         aList,
                                         2,
-                                        plugin.getEffect());
+                                        plugin.getEffect(),
+                                        morphLevel);
                     } else {
                         newMob =
                                 new InfernalMob(
@@ -186,7 +189,8 @@ public class MagicManager {
                                         true,
                                         aList,
                                         1,
-                                        plugin.getEffect());
+                                        plugin.getEffect(),
+                                        morphLevel);
                     }
                     if (aList.contains("flying")) {
                         plugin.makeFly(newEnt);
