@@ -69,4 +69,12 @@ public class CommandUtils {
                 .filter(item -> item.toLowerCase().startsWith(partial.toLowerCase()))
                 .collect(Collectors.toList());
     }
+
+    public static List<String> filterSpawnHereAbilities(List<String> abilities, String partial) {
+        return abilities.stream()
+                .filter(item -> !item.equalsIgnoreCase("1up"))
+                .filter(item -> !item.matches("\\d+"))
+                .filter(item -> item.toLowerCase().startsWith(partial.toLowerCase()))
+                .collect(Collectors.toList());
+    }
 }

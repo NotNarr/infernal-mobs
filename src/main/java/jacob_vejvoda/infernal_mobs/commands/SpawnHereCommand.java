@@ -49,23 +49,34 @@ public class SpawnHereCommand extends BaseCommand {
         ArrayList<String> abList =
                 new ArrayList<>(Arrays.asList(args).subList(abilityStart, args.length));
 
-        if (spawn(player, mob, player.getLocation(), abList, level)) {
-            int mobLevel = level > 0 ? level : plugin.deriveLevelFromAbilityCount(abList.size());
+        SpawnResult result =
+                spawn(player, mob, player.getLocation(), abList, level, args.length > abilityStart);
+        if (result != null) {
             sender.sendMessage(
                     localeManager.getMessage(
-                            "commands.spawnhere.success", mob, String.valueOf(mobLevel)));
-            sender.sendMessage(abList.toString());
+                            "commands.spawnhere.success", mob, String.valueOf(result.level())));
+            sender.sendMessage(result.abilities().toString());
         }
         return true;
     }
 
-    private boolean spawn(
-            Player player, String mob, Location l, ArrayList<String> abList, int level) {
+    private SpawnResult spawn(
+            Player player,
+            String mob,
+            Location l,
+            ArrayList<String> requestedAbilities,
+            int level,
+            boolean typedAbilities) {
         try {
             EntityType entityType = EntityType.valueOf(mob.toUpperCase());
             Entity ent = l.getWorld().spawnEntity(l, entityType);
             UUID id = ent.getUniqueId();
-            // Use the typed level, or derive one from the number of abilities rolled.
+            List<String> abList =
+                    typedAbilities
+                            ? requestedAbilities
+                            : level > 0
+                                    ? plugin.getAbilitiesForLevel(level)
+                                    : plugin.getAbilitiesAmount(ent);
             int mobLevel = level > 0 ? level : plugin.deriveLevelFromAbilityCount(abList.size());
             InfernalMob newMob;
             if (abList.contains("1up")) {
@@ -80,10 +91,10 @@ public class SpawnHereCommand extends BaseCommand {
             plugin.getGui().setName(ent);
             plugin.giveMobGear(ent, false);
             plugin.addHealth(ent, abList);
-            return true;
+            return new SpawnResult(mobLevel, abList);
         } catch (IllegalArgumentException e) {
             player.sendMessage(localeManager.getMessage("commands.spawnhere.failed", mob));
-            return false;
+            return null;
         }
     }
 
@@ -109,16 +120,14 @@ public class SpawnHereCommand extends BaseCommand {
                                 CommandUtils.getSpawnableEntities(), args[1]));
             }
         } else if (args.length >= 3) {
-            if (args[args.length - 1].isEmpty()) {
-                newTab.addAll(CommandUtils.ALL_ABILITIES);
-            } else {
-                newTab.addAll(
-                        CommandUtils.filterStartsWith(
-                                CommandUtils.ALL_ABILITIES, args[args.length - 1]));
-            }
+            newTab.addAll(
+                    CommandUtils.filterSpawnHereAbilities(
+                            CommandUtils.ALL_ABILITIES, args[args.length - 1]));
         }
         return newTab;
     }
+
+    private record SpawnResult(int level, List<String> abilities) {}
 
     @Override
     public String getName() {

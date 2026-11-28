@@ -3,9 +3,11 @@ package jacob_vejvoda.infernal_mobs;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Random;
 import org.junit.jupiter.api.Test;
 
 class MobLevelsTest {
@@ -115,5 +117,16 @@ class MobLevelsTest {
         assertEquals(3, levels.getMaxLevel());
         assertArrayEquals(new int[] {2, 4}, levels.getAbilityRange(2));
         assertNull(levels.getAbilityRange(99));
+    }
+
+    @Test
+    void rollAbilityCountStaysWithinTheSelectedLevelsConfiguredRange() {
+        MobLevels levels = defaults();
+        Random random = new Random(21);
+
+        for (int i = 0; i < 100; i++) {
+            int count = levels.rollAbilityCount(20, random);
+            assertTrue(count >= 8 && count <= 12);
+        }
     }
 }

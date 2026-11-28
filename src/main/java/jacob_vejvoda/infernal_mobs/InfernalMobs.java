@@ -864,6 +864,11 @@ public class InfernalMobs extends JavaPlugin implements Listener {
         return getAbilities(power);
     }
 
+    public List<String> getAbilitiesForLevel(int level) {
+        int amount = getMobLevels().rollAbilityCount(level, new Random());
+        return getAbilities(amount);
+    }
+
     private List<String> getAbilities(int amount) {
         List<String> allAbilitiesList =
                 new ArrayList<>(

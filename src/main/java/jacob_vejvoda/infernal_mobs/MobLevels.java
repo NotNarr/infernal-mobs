@@ -2,6 +2,7 @@ package jacob_vejvoda.infernal_mobs;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Random;
 
 /**
  * Pure level logic for Infernal Mobs. Maps between an Infernal mob's ability count and its level
@@ -34,6 +35,15 @@ public final class MobLevels {
     /** The inclusive {min,max} ability count for the given level, or {@code null} if unknown. */
     public int[] getAbilityRange(int level) {
         return abilitiesByLevel.get(level);
+    }
+
+    /** Rolls an inclusive ability count for a configured level. */
+    public int rollAbilityCount(int level, Random random) {
+        int[] range = getAbilityRange(level);
+        if (range == null) {
+            throw new IllegalArgumentException("No ability range configured for level " + level);
+        }
+        return range[0] + random.nextInt(range[1] - range[0] + 1);
     }
 
     /**
