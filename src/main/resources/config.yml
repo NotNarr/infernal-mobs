@@ -90,8 +90,13 @@ namePrefix: '&fInfernal'
 
 # Custom prefixes for different levels of Infernal mobs
 levelPrefixes:
-  '3': '&fMad'     # Prefix for level 3 mobs
-  '4': '&fRabid'   # Prefix for level 4 mobs
+  '1': '&fFeeble'        # Prefix for level 1 mobs
+  '2': '&fFierce'        # Prefix for level 2 mobs
+  '3': '&fMad'           # Prefix for level 3 mobs
+  '4': '&fRabid'         # Prefix for level 4 mobs
+  '5': '&fBrutal'        # Prefix for level 5 mobs
+  '10': '&fDire'         # Prefix for level 10 mobs
+  '20': '&fCataclysmic'  # Prefix for level 20 mobs
 
 # Minimum level for mobs to show name tags (1 = show for all Infernal mobs)
 nameTagsLevel: 1
@@ -124,6 +129,10 @@ bossBarSettings:
     '5':
       color: "GREEN"
       style: "SEGMENTED_6"
+    # Example override for level 20 mobs
+    '20':
+      color: "RED"
+      style: "SEGMENTED_20"
 
 # Whether to display scoreboard info for Infernal mobs
 enableScoreBoard: false

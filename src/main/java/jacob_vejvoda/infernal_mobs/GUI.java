@@ -330,7 +330,7 @@ public class GUI implements Listener {
             do {
                 abilities = plugin.generateString(count, oldMobAbilityList);
                 count--;
-            } while ((title.length() + abilities.length() + mobName.length()) > 64);
+            } while ((title.length() + abilities.length() + mobName.length()) > 64 && count > 0);
             title =
                     title.replace(
                             "<abilities>",
